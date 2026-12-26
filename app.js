@@ -2,7 +2,89 @@ let showFull=false;
 import{serviceHours,serviceStatus,clipPath,pointSegmentDistance,directionGroups,directionName,companies,escapeHTML as esc}from'./core.js';
 const $=id=>document.getElementById(id),palette=['#c92620','#005ed4','#8028cf','#007b66','#c00079','#965000','#2347a4','#a3255e','#006b91','#5b6500','#6332a8','#ab4200'];
 let net,routes,stops,selected=null,groups=[],groupIndex=0,active=null,mode='all',visible=[],loaded=new Map(),request=0,pins,selectionPin,endPin,timer,screenPaths=[],paintFrame;
-const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:10,maxZoom:19}).setView([22.2555,114.1475],15);
+const viewKey='bus-roam-hk.map-view.v1';
+const hkBounds=[[22.15,113.82],[22.57,114.45]];
+const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:8,maxZoom:19});
+function showHongKong(){
+  map.fitBounds(hkBounds,{padding:[20,20],animate:false});
+}
+
+// Approximate the service area, especially the irregular boundary along Shenzhen.
+// The bounding rectangle alone includes central Shenzhen and parts of the mainland.
+function inHongKong(lat,lng){
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<22.14||lat>22.57||lng<113.82||lng>114.45)return false;
+  const north=[[113.82,22.37],[113.90,22.39],[113.93,22.46],[114.00,22.466],
+    [114.025,22.51],[114.048,22.517],[114.067,22.513],[114.084,22.53],
+    [114.108,22.528],[114.128,22.542],[114.16,22.555],[114.21,22.552],
+    [114.23,22.545],[114.26,22.535],[114.30,22.52],[114.36,22.51],[114.45,22.48]];
+  const i=north.findIndex(([x])=>x>=lng);
+  if(i===0)return lat<=north[0][1];
+  const [x0,y0]=north[i-1],[x1,y1]=north[i];
+  return lat<=y0+(y1-y0)*(lng-x0)/(x1-x0);
+}
+function validView(view){
+  return view && Number.isFinite(view.lat) && Number.isFinite(view.lng) &&
+    view.lat>=22.1 && view.lat<=22.6 && view.lng>=113.78 && view.lng<=114.5 &&
+    Number.isInteger(view.zoom) && view.zoom>=map.getMinZoom() && view.zoom<=map.getMaxZoom();
+}
+function lastView(){
+  try{
+    const view=JSON.parse(localStorage.getItem(viewKey));
+    if(validView(view))return view;
+  }catch{} // Storage may be disabled or contain a partial record.
+}
+function rememberView(){
+  const {lat,lng}=map.getCenter();
+  const view={lat:+lat.toFixed(5),lng:+lng.toFixed(5),zoom:map.getZoom()};
+  try{
+    if(validView(view))localStorage.setItem(viewKey,JSON.stringify(view));
+    else localStorage.removeItem(viewKey);
+  }catch{}
+}
+const previousView=lastView();
+if(previousView)map.setView([previousView.lat,previousView.lng],previousView.zoom);
+else showHongKong();
+map.on('moveend',rememberView);
+
+// Never let a slow automatic fix interrupt a search, a selection or a map gesture.
+let browsing=false;
+function cancelAutoLocate(){browsing=true}
+for(const event of ['pointerdown','wheel','keydown','input']){
+  document.addEventListener(event,cancelAutoLocate,{capture:true,once:true,passive:true});
+}
+map.on('movestart',cancelAutoLocate);
+function locate(manual){
+  if(!navigator.geolocation){
+    if(manual)toast('瀏覽器不支援定位，請搜尋車站。');
+    return;
+  }
+  if(manual)$('locate').disabled=true;
+  function failed(){
+    if(manual){
+      $('locate').disabled=false;
+      toast('未能取得位置，請使用車站搜尋。');
+    }
+  }
+  try{
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(manual)$('locate').disabled=false;
+      else if(browsing||selected)return;
+      const {latitude:lat,longitude:lng}=coords;
+      if(!inHongKong(lat,lng)){
+        if(manual)toast('定位在香港服務範圍以外，可搜尋想出發的車站。');
+        return;
+      }
+      map.setView([lat,lng],16,{animate:false});
+    },failed,{timeout:10000});
+  }catch{failed()}
+}
+async function autoLocate(){
+  if(previousView||!navigator.permissions?.query||!navigator.geolocation)return;
+  try{
+    const permission=await navigator.permissions.query({name:'geolocation'});
+    if(permission.state==='granted'&&!browsing)locate(false);
+  }catch{} // Without a permission check, wait for the locate button.
+}
 L.control.zoom({position:'topright'}).addTo(map);
 const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
 let tileErrors=0;tiles.on('tileerror',()=>{if(++tileErrors===6)toast('底圖暫時未能載入，可稍後重試；路線與車站仍可操作。')});
@@ -73,13 +155,14 @@ $('map-reselect').onclick=()=>{$('all-routes').click()};
 $('all-routes').onclick=()=>{active=null;map.closePopup();renderList();renderDetail();renderStops();paint()};
 $('fit').onclick=()=>{const pts=visible.filter(v=>!active||v.key===active).flatMap(v=>(showFull&&active===v.key?v.data.coords:v.path).map(p=>[p[1],p[0]]));if(pts.length)map.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[45,110],paddingBottomRight:[50,50],maxZoom:17})};
 $('map-clear').onclick=()=>{$('clear').click()};$('clear').onclick=()=>{request++;selected=null;map.getContainer().classList.remove('route-mode');$('map-clear').hidden=true;$('map-reselect').hidden=true;syncFull(null);map.closePopup();map.getContainer().classList.remove('route-hover');active=null;visible=[];$('selection').hidden=true;$('welcome').hidden=false;$('focus-label').hidden=true;if(selectionPin)map.removeLayer(selectionPin);if(endPin)map.removeLayer(endPin);$('map-instruction').innerHTML='<i class="dot"></i> 點選車站，展開下一程';paint();renderStops()};
-$('whole-hk').onclick=()=>map.fitBounds([[22.17,113.84],[22.57,114.44]],{padding:[20,20]});
-$('locate').onclick=()=>{if(!navigator.geolocation)return toast('瀏覽器不支援定位，請搜尋車站。');$('locate').disabled=true;navigator.geolocation.getCurrentPosition(p=>{$('locate').disabled=false;const {latitude:lat,longitude:lng}=p.coords;if(lat<22.1||lat>22.6||lng<113.8||lng>114.5)return toast('目前位置不在香港，可搜尋想出發的車站。');map.setView([lat,lng],16)},()=>{$('locate').disabled=false;toast('未能取得位置，請使用車站搜尋。')},{timeout:10000})};
+$('whole-hk').onclick=showHongKong;
+$('locate').onclick=()=>locate(true);
 $('sheet-toggle').onclick=()=>{document.querySelector('.sidebar').classList.toggle('collapsed');setTimeout(()=>map.invalidateSize(),230)};
 for(const id of ['about','sources'])$(id).onclick=()=>$('info-dialog').showModal();$('close-dialog').onclick=()=>$('info-dialog').close();$('info-dialog').addEventListener('click',e=>{if(e.target===$('info-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();expandSheet();$('search').focus()}});
 async function init(){try{const response=await fetch('data/network.json');if(!response.ok)throw Error('資料載入失敗');net=await response.json();routes=new Map(net.routes.map(r=>[r.id,r]));stops=new Map(net.stops.map(s=>[s.id,s]));$('data-status').textContent=`${net.meta.stopCount.toLocaleString()} 站 · 香港全域`;$('coverage').innerHTML=`<div class="coverage-grid"><div><strong>${net.meta.stopCount.toLocaleString()}</strong><span>上車站點</span></div><div><strong>${net.meta.routeCount.toLocaleString()}</strong><span>路線方向／班次組合</span></div><div><strong>${net.meta.geometryCount.toLocaleString()}</strong><span>通過走線核對</span></div></div><p>版本整理：${new Date(net.meta.built).toLocaleDateString('zh-HK',{timeZone:'Asia/Hong_Kong'})}<br>道路來源版本：巴士 ${net.meta.geometryVersions.bus?.slice(0,10)||'待確認'}；小巴 ${net.meta.geometryVersions.gmb?.slice(0,10)||'待確認'}。<br>港鐵巴士目前提供站序，尚缺道路走線。相鄰站在本版各自顯示，以保留實際上車位置。</p>`;$('loading').hidden=true;updateTimeSummary();renderStops();if(innerWidth<761)document.querySelector('.filters').open=false;window.roam={map,net,chooseStop,openRoute,get visible(){return visible},get active(){return active}};}catch(e){$('loading').innerHTML='<strong>暫時未能載入路網</strong><span>請檢查網絡連線後重試。</span><button class="small-button" id="retry">重新載入</button>';$('retry').onclick=init;$('data-status').textContent='資料載入失敗'}}
 init();
+autoLocate();
 
 function prefixPath(coords,at){if(!coords?.length||!Number.isFinite(at))return [];return [...coords.slice(0,Math.floor(at)+1),...clipPath(coords,at).slice(0,1)]}
 function syncFull(item){$('map-full').hidden=!item;$('map-full').disabled=!!item&&!item.path.length;$('map-full').setAttribute('aria-pressed',String(showFull));$('map-full').textContent=showFull?'隱藏前段':'完整路線';$('full-legend').hidden=!item||!showFull;$('full-legend').textContent=item&&item.index===0?'本站是起點 · 紫色實線：往後路段':'青色虛線：上車前 · 紫色實線：上車後'}
