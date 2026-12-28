@@ -1,7 +1,7 @@
 {
-  "routes": 3475,
-  "stops": 9125,
-  "geometry": 3396,
+  "routes": 3477,
+  "stops": 9144,
+  "geometry": 3398,
   "missing": 79,
   "rejected": [
     {
@@ -75,11 +75,6 @@
       "error": 9999
     },
     {
-      "id": "1000445-1",
-      "number": "A41",
-      "error": 1170
-    },
-    {
       "id": "1000523-1",
       "number": "NA21",
       "error": 9999
@@ -127,8 +122,8 @@
   ],
   "byCompany": {
     "KMB": {
-      "total": 1165,
-      "geometry": 1149
+      "total": 1164,
+      "geometry": 1148
     },
     "KMB+CTB": {
       "total": 187,
@@ -136,7 +131,7 @@
     },
     "LWB": {
       "total": 150,
-      "geometry": 147
+      "geometry": 150
     },
     "LWB+CTB": {
       "total": 3,
@@ -155,7 +150,7 @@
       "geometry": 0
     },
     "GMB": {
-      "total": 1164,
+      "total": 1167,
       "geometry": 1156
     }
   },

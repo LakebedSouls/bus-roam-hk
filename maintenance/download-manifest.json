@@ -1,28 +1,28 @@
 {
-  "downloaded": "2026-12-14T02:58:52.146435+00:00",
+  "downloaded": "2026-12-28T08:02:24.395576+00:00",
   "sources": {
     "bus.json": {
       "url": "https://static.data.gov.hk/td/routes-fares-geojson/JSON_BUS.json",
-      "bytes": 77321885,
-      "sha256": "06007a33aad372ee77e5b6d9cbbb9753b5ed040daa417a73feb40ff77a6725bb",
-      "lastModified": "Tue, 08 Dec 2026 08:04:53 GMT"
+      "bytes": 77292955,
+      "sha256": "c3fda2848e0e2e80103fdb690839d86b712c4d4a25e2a562efbe95cd0dfa763f",
+      "lastModified": "Mon, 21 Dec 2026 09:03:47 GMT"
     },
     "gmb.json": {
       "url": "https://static.data.gov.hk/td/routes-fares-geojson/JSON_GMB.json",
-      "bytes": 19924660,
-      "sha256": "0ae6884a3bd2d17c237a288736e2c3f68ba45b8192960875155323117378ee88",
-      "lastModified": "Tue, 08 Dec 2026 08:04:54 GMT"
+      "bytes": 20018994,
+      "sha256": "8398fe48f2500983325743694b53aed715cd27efa5663a0c6fac7f857cff5d9f",
+      "lastModified": "Mon, 21 Dec 2026 09:03:48 GMT"
     },
     "gtfs.zip": {
       "url": "https://static.data.gov.hk/td/pt-headway-tc/gtfs.zip",
-      "bytes": 13779179,
-      "sha256": "8c67e9e0ca8ccd92476e59d3ceaba6e632b638c6463edcec6b87cfc531f457da",
-      "lastModified": "Tue, 08 Dec 2026 08:04:46 GMT"
+      "bytes": 13811207,
+      "sha256": "97893360a9f0472f36710fe963df9693697bf7ba08850789a4956779d177bc58",
+      "lastModified": "Mon, 21 Dec 2026 09:03:38 GMT"
     },
     "geometry.zip": {
       "url": "https://codeload.github.com/hkbus/route-waypoints/zip/refs/heads/gh-pages",
-      "bytes": 18759179,
-      "sha256": "64d977b12d7fb61dd02326385f3d2577c4c3100c9c02fe8c2aba1deef42ca6bb",
+      "bytes": 18800766,
+      "sha256": "a94568866e2785f3fc74b8f63f80302fd5f6713f7235ae2db0831c9884557bf7",
       "lastModified": null
     }
   }
